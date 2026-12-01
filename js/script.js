@@ -21,36 +21,6 @@ for (var i = 0; i < semuaLink.length; i++) {
 // 3. Tulis tahun otomatis di footer
 document.getElementById("tahun").textContent = new Date().getFullYear();
 
-// 4. Interaksi dasar formulir konsultasi (tanpa backend)
-//    Hanya jalan di halaman konsultasi.html
-var formKonsultasi = document.getElementById("formKonsultasi");
-if (formKonsultasi) {
-  var infoFoto = document.getElementById("infoFoto");
-  var inputFoto = document.getElementById("foto");
-  var pesanHasil = document.getElementById("pesanHasil");
-
-  // Tampilkan nama file yang dipilih
-  inputFoto.addEventListener("change", function () {
-    if (inputFoto.files.length > 0) {
-      infoFoto.textContent = "Foto dipilih: " + inputFoto.files[0].name;
-    } else {
-      infoFoto.textContent = "Belum ada foto dipilih.";
-    }
-  });
-
-  // Saat tombol Kirim diklik: cegah reload, tampilkan ringkasan
-  formKonsultasi.addEventListener("submit", function (ac) {
-    ac.preventDefault();
-    var nama = document.getElementById("nama").value;
-    var jenis = document.getElementById("jenis").value;
-    pesanHasil.textContent =
-      "Terima kasih " + nama + "! Data konsultasi untuk motor " + jenis +
-      " sudah tercatat. Kami akan menghubungi Anda via WhatsApp.";
-    formKonsultasi.reset();
-    infoFoto.textContent = "Belum ada foto dipilih.";
-  });
-}
-
 // 5. Interaksi dasar formulir kontak (tanpa backend)
 //    Hanya jalan di halaman kontak.html
 var formKontak = document.getElementById("formKontak");
@@ -237,34 +207,47 @@ if (formKonsultasi) {
     var pesan = document.getElementById("pesanHasil");
     var tombol = formKonsultasi.querySelector('button[type="submit"]');
 
+    var selectedLayanan = formKonsultasi.querySelector(
+      'input[name="layanan"]:checked'
+    );
+    if (!selectedLayanan) {
+      pesan.textContent = "Silakan pilih salah satu layanan terlebih dahulu!";
+      event.preventDefault();
+      return;
+    }
+
     var data = new URLSearchParams({
       nama: document.getElementById("nama").value,
       wa: document.getElementById("wa").value,
       jenis: document.getElementById("jenis").value,
       tahunMotor: document.getElementById("tahunMotor").value,
       kondisi: document.getElementById("kondisi").value,
-      layanan: formKonsultasi.querySelector(
-        'input[name="layanan"]:checked'
-      ).value,
+      layanan: selectedLayanan.value,
       deskripsi: document.getElementById("deskripsi").value
     });
 
     tombol.disabled = true;
     pesan.textContent = "Mengirim konsultasi...";
 
-    fetch("https://script.google.com/macros/s/AKfycbyy-ps4e_6fhgo0w0o2WU1GrN8ZXk92Vfa2IiHoZU9LEb7aec5big0en2qmB_hKeER5/exec", {
+    fetch("https://script.google.com/macros/s/AKfycbzvkhRRDzD_QEMzS8tZVfnty_4O-VvIb_fXjq6Q1jeDADtG3rOgEPIQbXhXykYcuWD6hQ/exec", {
       method: "POST",
-      mode: "no-cors",
+      mode: "cors",
       body: data
+      
     })
-    .then(function () {
-      pesan.textContent =
-        "Permintaan dikirim. Periksa konfirmasi melalui bengkel.";
-      formKonsultasi.reset();
+    .then(function (response) {
+      return response.text();
     })
-    .catch(function () {
-      pesan.textContent =
-        "Pengiriman gagal. Silakan coba lagi.";
+    .then(function (textResult) {
+      if (textResult === "OK") {
+        pesan.textContent = "Konsultasi berhasil! Kami akan menghubungi Anda via WhatsApp.";
+        formKonsultasi.reset();
+      } else {
+        throw new Error(textResult || "Tidak ada respons dari server");
+      }
+    })
+    .catch(function (error) {
+      pesan.textContent = "Pengiriman gagal. Silakan coba lagi. " + error.message;
     })
     .finally(function () {
       tombol.disabled = false;
